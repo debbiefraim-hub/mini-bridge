@@ -18,7 +18,9 @@ app.use(express.static(path.join(__dirname,'public')));
 const rooms=new Map();
 let lastFinishedGame=null;
 function saveLastFinished(g){
- lastFinishedGame={code:g.code,hostName:g.hostName||'',startedAt:g.startedAt||null,finishedAt:new Date().toISOString(),endedEarly:!!g.endedEarly,
+ g.finishedAt=new Date().toISOString();
+ if(!g.startedAt)return;
+ lastFinishedGame={code:g.code,hostName:g.hostName||'',startedAt:g.startedAt||null,finishedAt:g.finishedAt,round:g.round,phase:"finished",paused:false,connected:0,participantNames:g.players.filter(p=>p.token!==g.hostId).map(p=>p.name),endedEarly:!!g.endedEarly,
   scorePlayers:g.players.map(p=>({name:p.name,score:p.score})),
   scoreRounds:(g.roundRecords||[]).map(r=>({round:r.round,points:r.players.map(p=>p.bid===p.tricks?10+p.bid*p.bid:p.tricks)}))};
 }
@@ -44,12 +46,14 @@ function requireAdmin(req,res,next){
 function adminSnapshot(){
  const list=Array.from(rooms.values()).map(g=>({
   code:g.code,hostName:g.hostName||g.players.find(p=>p.token===g.hostId)?.name||'',round:g.round,phase:g.phase,paused:!!g.paused,
+  startedAt:g.startedAt||null,finishedAt:g.finishedAt||null,
   connected:g.players.filter(p=>!!p.socket).length,
   players:g.players.length,
    participantNames:g.players.filter(p=>p.token!==g.hostId).map(p=>p.name),
    scorePlayers:g.players.map(p=>({name:p.name,score:p.score})),
    scoreRounds:(g.roundRecords||[]).map(r=>({round:r.round,points:r.players.map(p=>p.bid===p.tricks?10+p.bid*p.bid:p.tricks)}))
  }));
+ if(lastFinishedGame&&!list.some(g=>g.code===lastFinishedGame.code))list.push(lastFinishedGame);
  const live=list.filter(g=>g.phase!=='finished');
  return {time:new Date().toISOString(),rooms:live.length,
   waiting:live.filter(g=>g.phase==='lobby').length,
@@ -57,7 +61,6 @@ function adminSnapshot(){
   paused:live.filter(g=>g.paused).length,
   connected:live.reduce((n,g)=>n+g.connected,0),
   finished:list.length-live.length,
-  lastFinishedGame,
   list};
 }
 app.get('/admin',requireAdmin,(req,res)=>res.sendFile(path.join(__dirname,'admin.html')));
