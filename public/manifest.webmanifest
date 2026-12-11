@@ -1,6 +1,6 @@
 {
-  "name": "מיני ברידג׳ – דבי אופקים",
-  "short_name": "מיני ברידג׳ אופקים",
+  "name": "מיני ברידג׳ – דבי בדיקות",
+  "short_name": "מיני ברידג׳ TEST",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
